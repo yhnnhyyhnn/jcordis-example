@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.jcordis.plugins</groupId>
+    <artifactId>plugins-parent</artifactId>
+    <version>1.0.0</version>
+  </parent>
+
+  <artifactId>hello-plugin</artifactId>
+  <name>hello-plugin</name>
+  <description>jcordis 示例插件：生命周期日志 + 配置读取</description>
+
+  <dependencies>
+    <!-- jcordis API 由宿主在运行时提供（provided）：jar 保持干净，只含插件类 + SPI 清单 -->
+    <dependency>
+      <groupId>io.jcordis</groupId>
+      <artifactId>jcordis-core</artifactId>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+</project>
