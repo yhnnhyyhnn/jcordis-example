@@ -2,6 +2,7 @@ package io.jcordis.example;
 
 import io.jcordis.core.context.Context;
 import io.jcordis.core.event.EventOptions;
+import io.jcordis.core.registry.Plugin;
 import io.jcordis.core.util.Disposable;
 import io.jcordis.loader.Entry;
 import io.jcordis.loader.EntryOptions;
@@ -13,6 +14,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.ServiceLoader;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -56,8 +58,9 @@ public final class PluginManager {
         return pluginDir;
     }
 
-    /** 启动：监听 hmr/reload → 启动 jar 目录监听 → 补齐已有插件的条目。 */
+    /** 启动：注册内置插件 → 监听 hmr/reload → 启动 jar 目录监听 → 补齐已有插件的条目。 */
     public void start() {
+        registerBuiltins();
         hmrListener = root.on(
                 "hmr/reload",
                 (thisArg, args) -> {
@@ -70,6 +73,27 @@ public final class PluginManager {
                 EventOptions.of(false, true));
         watcher = new JarWatcher(loader, pluginDir).start();
         loader.modules.keySet().forEach(this::syncEntry);
+    }
+
+    /** 扫描宿主 classpath 上 SPI 声明的内置插件并注册进 {@code modules}，随系统启动加载。 */
+    private void registerBuiltins() {
+        for (Plugin plugin : ServiceLoader.load(Plugin.class, getClass().getClassLoader())) {
+            String name = plugin.name() != null ? plugin.name() : builtinName(plugin.getClass());
+            Plugin existing = loader.modules.putIfAbsent(name, plugin);
+            if (existing == null) {
+                root.logger("app").info("builtin plugin registered: " + name);
+            } else {
+                root.logger("app").warn("builtin plugin name conflict, skipped: " + name
+                        + " (" + plugin.getClass().getName() + ")");
+            }
+        }
+    }
+
+    /** 内置插件默认名：SimpleName 去掉 Plugin 后缀并首字母小写（SamplePlugin → sample）。 */
+    private static String builtinName(Class<?> clazz) {
+        String simple = clazz.getSimpleName();
+        String base = simple.endsWith("Plugin") ? simple.substring(0, simple.length() - "Plugin".length()) : simple;
+        return base.isEmpty() ? simple : Character.toLowerCase(base.charAt(0)) + base.substring(1);
     }
 
     /** 停止：释放监听与目录监听，并卸载全部插件释放 jar 句柄。 */
